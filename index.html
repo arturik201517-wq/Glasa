@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Глаз из символов</title>
+<style>
+body{margin:0;background:#101014;color:#eee;font:16px system-ui,sans-serif;text-align:center;padding:12px}
+canvas{height:65vh;max-width:100%;aspect-ratio:9/16;border-radius:16px}
+label{display:inline-block;margin:8px}
+input[type=text]{width:9em}
+button{font:inherit;padding:12px 24px;border:0;border-radius:10px;background:#eee;color:#111}
+button:disabled{opacity:.5}
+#det{display:block;width:92vw;height:44px;margin:4px auto}
+#list div{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0}
+#list textarea{width:30%;resize:none;font:16px monospace}
+#list input[type=range]{flex:1;min-width:0;max-width:220px}
+#list input[type=color]{width:40px;height:36px;flex:none}
+#list button{padding:8px 12px;flex:none}
+html,body{height:100%;padding:0;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;max-width:none;object-fit:contain;border-radius:0;aspect-ratio:auto}
+#gear{position:fixed;top:40px;right:8px;z-index:3;padding:8px 12px;opacity:.25}
+#panel{display:none;position:fixed;inset:35% 0 0;overflow:auto;z-index:2;background:#101014ee;padding:10px}
+</style>
+</head>
+<body>
+<canvas id="c" width="720" height="1280" style="touch-action:none"></canvas>
+<button id="gear" aria-label="Настройки">⚙</button>
+<div id="panel">
+<label>Фон <input type="color" id="bg" value="#030207"></label>
+<label>Цвет глаза <input type="color" id="fg" value="#cfd8ff"></label>
+<label>Радужка <input type="color" id="ir" value="#8a4fc0"></label><br>
+<label>Набор <select id="pre" onchange="document.getElementById('ch').value=this.value"><option value="=+xX$">как на фото</option><option value="-+*#@">-+*#@</option><option value="01">01</option><option value="•○●◦">точки</option><option value="♥♡">сердечки</option><option value="★☆✦✧">звёзды</option></select></label>
+<label>Свои символы глаза <input type="text" id="ch" value="=+xX$"></label>
+<br><label><input type="checkbox" id="fl" checked> Следить за пальцем</label>
+<br><label>Открытость глаза <input type="range" id="op" min="50" max="175" value="105"></label><br>
+<label>Стиль <select id="st"><option value="0">обычный</option><option value="1">реалистичный</option></select></label><br>
+<label>Детализация <input type="range" id="det" min="1" max="4000000" value="1400000"></label><br>
+<label>Фон-эффект <select id="bk"><option value="0">выключен</option><option value="1" selected>дождь</option><option value="2">звёзды</option><option value="3">круги</option><option value="4">волны</option><option value="5">спираль</option></select></label>
+<div id="list"></div><button id="add">Добавить символ (до 10)</button>
+<p>Водите пальцем по картинке, и глаз будет следить. Свои символы можно перетаскивать</p>
+<button id="b" hidden></button><p id="s"></p></div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),$=id=>document.getElementById(id);
+const D=5;
+// время, смещение взгляда x, y; начало и конец совпадают для цикла
+const K=[[0,0,0],[.8,0,0],[1.1,-1,0],[1.9,-1,0],[2.2,1,-.3],[3.1,1,-.3],[3.4,0,.7],[4,0,.7],[4.4,0,0],[5,0,0]];
+function gaze(t){
+  let i=0;while(i<K.length-2&&t>K[i+1][0])i++;
+  const a=K[i],b=K[i+1];let p=(t-a[0])/(b[0]-a[0]);p=p*p*(3-2*p);
+  return [a[1]+(b[1]-a[1])*p,a[2]+(b[2]-a[2])*p];
+}
+function open(t){
+  let o=1;
+  for(const m of [.45,2.7,4.65]) o=Math.min(o,Math.min(1,Math.abs(t-m)/.14));
+  return o;
+}
+const items=[];
+let look=null,cur=[0,0];
+function draw(t){
+  x.globalAlpha=1;x.fillStyle=$('bg').value;x.fillRect(0,0,720,1280);
+  const col=$('fg').value,P=Math.PI,g=gaze(t),aim=($('fl').checked&&look)||g,k=look?.14:.06;
+  cur=[cur[0]+(aim[0]-cur[0])*k,cur[1]+(aim[1]-cur[1])*k];
+  const [gx,gy]=cur,o=open(t),W=320,H=180,cx=360,cy=640,ix=gx*95,iy=gy*36;
+  const pr=40+Math.sin(P*2*t/D)*6,step=Math.floor(t*8);
+  x.textAlign='center';x.textBaseline='middle';x.font='bold 13px monospace';
+  const ir=$('ir').value;
+  const put=(ch,px,py,a,white,c2)=>{x.globalAlpha=Math.max(0,Math.min(1,a));x.fillStyle=white?'#ffffff':c2||col;x.fillText(ch,px,py)};
+  const set=[...($('ch').value.trim()||'=+xX$')];
+  const sx=18*Math.pow(($('st').value==='1'?3.5:2.5)/18,($('det').value-1)/3999999),sy=sx*1.64,rows=Math.ceil((+$('op').value+15)/sy);
+  x.font=`bold ${sx*1.45}px monospace`;
+  const q=+$('st').value,rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+  const mix=(a,b,k)=>{k=Math.max(0,Math.min(1,k));return a.map((v,i)=>v+(b[i]-v)*k)},irc=rgb($('ir').value),eyc=rgb(col),blk=[5,3,6];
+  const real=(px,y,h)=>{
+    const au=Math.abs(px)/330,top=-l0(px)*o,lo=l0(px)*(.8*o+.2),dx=px-ix,dy=y-iy,r=Math.hypot(dx,dy),an=Math.atan2(dy,dx);
+    let c=mix(eyc,[175,120,125],au*au*au+(h-.5)*.12);
+    if(au>.4&&Math.abs(Math.sin(y*.09+Math.sin(px*.04)*3+Math.sin(px*.11+y*.05)))<.1)c=mix(c,[180,45,55],au-.25);
+    if(r<118){
+      const f=Math.sin(an*34+Math.sin(r*.1+an*5)*2.6)*.6+Math.sin(an*71-r*.07)*.4;
+      let k=mix(mix(irc,blk,.5),mix(irc,[255,255,255],.45),.5+f*.5+(h-.5)*.3);
+      k=mix(k,mix(irc,[255,220,160],.55),1-Math.abs(r-60-f*8)/14);
+      k=mix(k,blk,(r-92)/22);
+      c=mix(k,c,(r-110)/8);
+      c=mix(c,blk,(48-r)/7);
+    }
+    c=mix(c,[45,22,28],Math.max((34-(y-top))/48,(au-.7)*1.6));
+    c=mix(c,[255,255,255],Math.max((1-Math.hypot((dx+34)/24,(dy+30)/18))*3,1-Math.hypot(dx-30,dy-28)/9));
+    if(lo-y<10)c=mix(c,[225,160,155],.7);
+    return c;
+  };
+  const l0=px=>+$('op').value*(1-(px/330)**2);
+  const eyeFont=x.font;x.font='bold 18px monospace';
+  const bk=+$('bk').value,T=t/D,TAU=P*2;
+  x.fillStyle=$('ir').value;
+  const bg=(px,py,al,n)=>{x.globalAlpha=al;x.fillText(set[n%set.length],px,py)};
+  for(let n=0;n<130&&(bk===1||bk===2);n++){
+    const h=(n*.618034)%1,h2=(n*.414214)%1;
+    if(bk===1){const f=(h2+T*(n%3?1:2))%1;for(let j=0;j<4;j++)bg(h*720,f*1360-40-j*18,.4-j*.09,n+j)}
+    else bg(h*720,h2*1280,.1+.6*Math.abs(Math.sin(P*(T*(1+n%3)+h*7))),n);
+  }
+  if(bk===3)for(let k=0;k<7;k++){const f=(k+T)/7,R=60+f*720;for(let n=0;n<R/6;n++){const q=n/(R/6)*TAU;bg(cx+R*Math.cos(q),cy+R*Math.sin(q),.45*(1-f),n)}}
+  if(bk===4)for(let k=0;k<16;k++)for(let px=10;px<720;px+=24)bg(px,40+k*82+Math.sin(px/70+TAU*T+k)*28,.28,k);
+  if(bk===5)for(let n=0;n<330;n++){const R=40+n*2.2,q=n*.21+TAU*T;bg(cx+R*Math.cos(q),cy+R*Math.sin(q),.4*(1-n/360),n)}
+  x.font=eyeFont;
+  // мягкие тени век снаружи глаза
+  for(let row=-12;row<=11;row++)for(let px=-319;px<=319;px+=11){
+    const y=row*18,l=l0(px),d=y<0?-l*o-y:y-l*(.8*o+.2);
+    if(d>6&&d<48){x.globalAlpha=.3*(1-d/48)*(1-(px/330)**2*.5);x.fillStyle=col;x.fillText(d<24?':':'.',cx+px,cy+y)}
+  }
+  for(let row=-rows;row<=rows;row++){
+    const y=row*sy,cells=[];
+    for(let px=-325;px<=325;px+=sx){
+      const u=px/330,l=+$('op').value*(1-u*u);
+      if(y>=-l*o-6&&y<=l*(.8*o+.2)+6)cells.push(px);
+    }
+    cells.forEach((px,i)=>{
+      const edge=Math.min(i,cells.length-1-i);
+      let ch=set[Math.min(set.length-1,Math.floor(edge*sx/22))],fill=col,a=edge<2?.6:.92;
+      if((i*7+row*13+step)%29===0)ch=set[(i+step)%set.length];
+      const r=Math.hypot(px-ix,(y-iy)*1.1);
+      const fade=Math.min(1,Math.max(0,(1-Math.abs(px)/330)/.4));
+      const hh=Math.abs(Math.sin(px*12.9898+y*78.233)*43758.5453)%1;
+      if(q>0){
+        const c=real(px,y,hh),rgbs=k=>`rgb(${c.map(v=>Math.min(255,v*k+8)|0)})`;
+        x.globalAlpha=q*fade;x.fillStyle=rgbs(.9);x.fillRect(cx+px-sx/2,cy+y-sy/2,sx+.6,sy+.6);
+        x.globalAlpha=(1-q*.3)*fade;x.fillStyle=rgbs(1.25);x.fillText(ch,cx+px,cy+y);
+        if(q>=1||r<42)return;
+        a*=1-q;
+      }
+      if(r<42)return;
+      const boost=Math.max(0,(11-sx)/7.5);
+      if(r<115){fill=ir;a=r>90?.9:.5;ch=set[Math.abs(i+row*3)%set.length]}
+      if(Math.hypot(px-ix+38,y-iy+46)<20){fill='#ffffff';a=1;ch=set[set.length-1]}
+      const up=-l0(px)*o,lo=l0(px)*(.8*o+.2);
+      a*=Math.min(1,.22+Math.max(0,y-up)/95)*Math.min(1,.45+Math.max(0,lo-y)/55)*(1-.6*Math.pow(Math.abs(px)/330,3));
+      if(r<115&&y-iy<0)a*=.7;
+      x.fillStyle=fill;
+      if(!q&&boost){x.globalAlpha=Math.max(.12,a)*boost*.55*fade;x.fillRect(cx+px-sx/2,cy+y-sy/2,sx,sy*.8)}
+      x.globalAlpha=Math.max(.12,a)*fade;x.fillText(ch,cx+px,cy+y);
+    });
+  }
+  if(q>0){
+    x.lineCap='round';x.lineJoin='round';
+    const edge=(u,up)=>[cx+u*330,cy+(up?-o:.8*o+.2)*l0(u*330)];
+    const ends=h=>{const g=x.createLinearGradient(cx-330,0,cx+330,0);[[0,'00'],[.2,'ff'],[.8,'ff'],[1,'00']].forEach(([p,al])=>g.addColorStop(p,h+al));return g};
+    for(const up of [true,false]){
+      x.globalAlpha=q;x.strokeStyle=ends(up?'#24141a':'#a56f70');x.lineWidth=up?9:6;x.beginPath();
+      for(let n=0;n<=60;n++)x.lineTo(...edge(-1+n/30,up));x.stroke();
+    }
+    x.strokeStyle=ends(col);
+    for(let n=0;n<150;n++){
+      const up=n<100,u=up?-.96+n/52:-.9+(n-100)/27,[x0,y0]=edge(u,up),h=(n*.618)%1;
+      const len=(up?28+h*30:9+h*12)*(1-u*u*.4),d=up&&o>.4?-1:1;
+      x.globalAlpha=q*(up?.75:.45);x.lineWidth=up?2.2:1.3;x.beginPath();x.moveTo(x0,y0);
+      x.quadraticCurveTo(x0+u*len*.3,y0+d*len*.8,x0+u*len+(h-.5)*12,y0+d*len*(up?.6:.9));x.stroke();
+    }
+  }
+  x.globalAlpha=1;x.fillStyle=col;
+  for(const m of items){
+    x.font=`bold ${m.size}px monospace`;x.fillStyle=m.color;
+    const L=m.v.split('\n');
+    L.forEach((l,k)=>x.fillText(l,m.pos[0],m.pos[1]+(k-(L.length-1)/2)*m.size*1.05));
+  }
+}
+$('add').onclick=()=>{
+  if(items.length>=10)return;
+  const m={v:'</>',color:$('fg').value,size:60,pos:[120+(items.length%3)*240,150+Math.floor(items.length/3)*90]};items.push(m);
+  const d=document.createElement('div');
+  d.innerHTML='<textarea rows="1" cols="14" wrap="off" aria-label="Символы"></textarea> <input type="range" min="8" max="300" aria-label="Размер"> <input type="color" aria-label="Цвет"> <button aria-label="Удалить">✕</button>';
+  const [v,sz,clr,del]=d.children;clr.value=m.color;clr.oninput=()=>m.color=clr.value;v.value=m.v;sz.value=m.size;
+  v.oninput=()=>m.v=v.value;sz.oninput=()=>m.size=+sz.value;
+  del.onclick=()=>{items.splice(items.indexOf(m),1);d.remove()};
+  $('list').append(d);
+};
+let held=null,last,looking=false;
+const aim=p=>{looking=true;look=[Math.max(-1,Math.min(1,(p[0]-360)/300)),Math.max(-1,Math.min(1,(p[1]-640)/400))]};
+const at=e=>{const q=c.getBoundingClientRect();const k=Math.min(q.width/720,q.height/1280);return [(e.clientX-q.left-(q.width-720*k)/2)/k,(e.clientY-q.top-(q.height-1280*k)/2)/k]};
+c.onpointerdown=e=>{
+  last=at(e);c.setPointerCapture(e.pointerId);
+  const far=m=>Math.hypot(m.pos[0]-last[0],m.pos[1]-last[1]);
+  held=[...items].sort((a,b)=>far(a)-far(b)).find(m=>far(m)<Math.max(50,m.size));
+  if(!held)aim(last);
+};
+c.onpointermove=e=>{const p=at(e);if(looking)aim(p);if(!held)return;held.pos[0]+=p[0]-last[0];held.pos[1]+=p[1]-last[1];last=p};
+c.onpointerup=c.onpointercancel=()=>{held=null;looking=false;look=null};
+let start=performance.now(),rec=null;
+function loop(now){
+  const el=Math.max(0,(now-start)/1000);
+  draw(el%D);
+  if(rec&&el>=D&&rec.state==='recording')rec.stop();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+$('b').onclick=()=>{
+  if(!window.MediaRecorder||!c.captureStream){$('s').textContent='Этот браузер не умеет записывать видео. Откройте файл в Chrome или Safari.';return}
+  const type=['video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  const parts=[];
+  draw(0);
+  rec=new MediaRecorder(c.captureStream(30),{mimeType:type,videoBitsPerSecond:8e6});
+  rec.ondataavailable=e=>parts.push(e.data);
+  rec.onstop=()=>{
+    const url=URL.createObjectURL(new Blob(parts,{type}));
+    const a=document.createElement('a');a.href=url;a.download='eye.'+(type.includes('mp4')?'mp4':'webm');a.textContent='Сохранить видео';a.style.color='#8fd';
+    $('s').textContent='Готово. Если не скачалось само: ';$('s').append(a);a.click();
+    $('b').disabled=false;rec=null;
+  };
+  $('b').disabled=true;$('s').textContent='Записываю 5 секунд, не сворачивайте страницу…';
+  start=performance.now();rec.start();
+};
+$('gear').onclick=()=>{const p=$('panel');p.style.display=p.style.display==='block'?'none':'block'};
+const ids=['bg','fg','ir','ch','fl','op','st','det','bk'],val=e=>e.type==='checkbox'?e.checked:e.value;
+try{const v=JSON.parse(localStorage.getItem('eye')||'{}');ids.forEach(n=>{if(n in v)$(n)[$(n).type==='checkbox'?'checked':'value']=v[n]});(v.items||[]).forEach(o=>{$('add').click();const m=items[items.length-1];Object.assign(m,o);const d=$('list').lastChild.children;d[0].value=m.v;d[1].value=m.size;d[2].value=m.color})}catch(e){}
+setInterval(()=>{const v={items};ids.forEach(n=>v[n]=val($(n)));document.body.style.background=$('bg').value;try{localStorage.setItem('eye',JSON.stringify(v))}catch(e){}},1000);
+</script>
+</body>
+</html>
