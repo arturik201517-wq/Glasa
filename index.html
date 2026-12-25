@@ -17,17 +17,17 @@ button:disabled{opacity:.5}
 #list input[type=range]{flex:1;min-width:0;max-width:220px}
 #list input[type=color]{width:40px;height:36px;flex:none}
 #list button{padding:8px 12px;flex:none}
-html,body{height:100%;padding:0;overflow:hidden}
+html,body{background:#000;height:100%;padding:0;overflow:hidden}
 #c{position:fixed;inset:0;width:100%;height:100%;max-width:none;object-fit:contain;border-radius:0;aspect-ratio:auto}
 #gear{position:fixed;top:40px;right:8px;z-index:3;padding:8px 12px;opacity:.25}
-#panel{display:none;position:fixed;inset:35% 0 0;overflow:auto;z-index:2;background:#101014ee;padding:10px}
+#panel{display:none;position:fixed;inset:35% 0 0;overflow:auto;z-index:2;background:#000000ee;padding:10px}
 </style>
 </head>
 <body>
 <canvas id="c" width="720" height="1280" style="touch-action:none"></canvas>
 <button id="gear" aria-label="Настройки">⚙</button>
 <div id="panel">
-<label>Фон <input type="color" id="bg" value="#030207"></label>
+<label>Фон <input type="color" id="bg" value="#000000"></label>
 <label>Цвет глаза <input type="color" id="fg" value="#cfd8ff"></label>
 <label>Радужка <input type="color" id="ir" value="#8a4fc0"></label><br>
 <label>Набор <select id="pre" onchange="document.getElementById('ch').value=this.value"><option value="=+xX$">как на фото</option><option value="-+*#@">-+*#@</option><option value="01">01</option><option value="•○●◦">точки</option><option value="♥♡">сердечки</option><option value="★☆✦✧">звёзды</option></select></label>
