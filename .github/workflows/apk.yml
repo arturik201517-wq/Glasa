@@ -1,0 +1,30 @@
+name: apk
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: im030/android_WebPaper
+      - name: add touch
+        run: |
+          python3 - <<'PY'
+          p='app/src/main/java/moe/hx030/webpaper/WebPaperWallpaperService.kt'
+          s=open(p).read()
+          a='            // Set up preferences listener'
+          b='        override fun onSurfaceCreated'
+          assert a in s and b in s
+          s=s.replace(a,'            setTouchEventsEnabled(true)\n'+a,1)
+          s=s.replace(b,'        override fun onTouchEvent(event: android.view.MotionEvent) {\n            webView?.dispatchTouchEvent(event)\n            super.onTouchEvent(event)\n        }\n\n'+b,1)
+          open(p,'w').write(s)
+          PY
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: bash gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eye-apk
+          path: app/build/outputs/apk/debug/*.apk
