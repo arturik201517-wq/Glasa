@@ -39,7 +39,7 @@ html,body{height:100%;padding:0;overflow:hidden}
 <label>Фон-эффект <select id="bk"><option value="0">выключен</option><option value="1" selected>дождь</option><option value="2">звёзды</option><option value="3">круги</option><option value="4">волны</option><option value="5">спираль</option></select></label>
 <div id="list"></div><button id="add">Добавить символ (до 10)</button>
 <p>Водите пальцем по картинке, и глаз будет следить. Свои символы можно перетаскивать</p>
-<button id="b" hidden></button><p id="s"></p></div>
+<button id="share">Скопировать ссылку с настройками</button><br><textarea id="link" rows="3" style="width:90%" readonly hidden></textarea><button id="b" hidden></button><p id="s"></p></div>
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d'),$=id=>document.getElementById(id);
 const D=5;
@@ -209,8 +209,12 @@ $('b').onclick=()=>{
 };
 $('gear').onclick=()=>{const p=$('panel');p.style.display=p.style.display==='block'?'none':'block'};
 const ids=['bg','fg','ir','ch','fl','op','st','det','bk'],val=e=>e.type==='checkbox'?e.checked:e.value;
-try{const v=JSON.parse(localStorage.getItem('eye')||'{}');ids.forEach(n=>{if(n in v)$(n)[$(n).type==='checkbox'?'checked':'value']=v[n]});(v.items||[]).forEach(o=>{$('add').click();const m=items[items.length-1];Object.assign(m,o);const d=$('list').lastChild.children;d[0].value=m.v;d[1].value=m.size;d[2].value=m.color})}catch(e){}
+try{const v=JSON.parse(location.hash.length>1?decodeURIComponent(location.hash.slice(1)):localStorage.getItem('eye')||'{}');ids.forEach(n=>{if(n in v)$(n)[$(n).type==='checkbox'?'checked':'value']=v[n]});(v.items||[]).forEach(o=>{$('add').click();const m=items[items.length-1];Object.assign(m,o);const d=$('list').lastChild.children;d[0].value=m.v;d[1].value=m.size;d[2].value=m.color})}catch(e){}
 setInterval(()=>{const v={items};ids.forEach(n=>v[n]=val($(n)));document.body.style.background=$('bg').value;try{localStorage.setItem('eye',JSON.stringify(v))}catch(e){}},1000);
+$('share').onclick=()=>{const v={items};ids.forEach(n=>v[n]=val($(n)));
+const u=location.href.split('#')[0]+'#'+encodeURIComponent(JSON.stringify(v));
+const t=$('link');t.hidden=false;t.value=u;t.select();
+try{navigator.clipboard.writeText(u).then(()=>$('share').textContent='Скопировано',()=>{})}catch(e){}};
 </script>
 </body>
 </html>
